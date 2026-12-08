@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Ilha de Blocos AR</title>
+<meta name="claude:search" content="Experiência de realidade aumentada no navegador: aponte a câmera para o marcador Hiro do AR.js e uma pequena ilha voxel flutuante (grama, terra, pedra, árvore, água e um minerador de bloco) aparece em cima do marcador, girando devagar. Lembra o estilo de mundo em blocos tipo Minecraft, só que ao invés de 'ar' o mundo se ancora num marcador impresso — uma gambiarra de AR com marcador.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdn.jsdelivr.net/npm/aframe@1.4.2/dist/aframe-master.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ar.js@3.4.5/aframe/build/aframe-ar.js"></script>
+<style>
+  :root{
+    --panel-bg:#1b1410e6; --panel-fg:#f3ead9; --accent:#6fae4e; --accent2:#8a5a35;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: light){
+    :root:not([data-theme="dark"]){ --panel-bg:#fbf6ecee; --panel-fg:#241a12; }
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:#000;overflow:hidden;
+    font-family: ui-sans-serif, system-ui, Segoe UI, Roboto, sans-serif;}
+  a-scene{position:fixed;inset:0;}
+  body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:transparent;}
+  #hud{
+    position:fixed; left:0; right:0; bottom:0; z-index:5;
+    padding: 14px 16px calc(14px + env(safe-area-inset-bottom,0px));
+    background: var(--panel-bg); color: var(--panel-fg);
+    font-size: 14px; line-height:1.45;
+  }
+  #hud b{color:var(--accent)}
+  #hud .tag{
+    display:inline-block; margin-top:8px; padding:3px 9px; border-radius:3px;
+    background:var(--accent2); color:#fff2e0; font-size:12.5px;
+  }
+  #top{
+    position:fixed; top:0; left:0; right:0; z-index:5;
+    padding: calc(10px + env(safe-area-inset-top,0px)) 16px 10px;
+    color:#fff; text-shadow: 0 1px 4px #000;
+    font-size:15px; font-weight:600; letter-spacing:.2px;
+    background:linear-gradient(#000a, transparent);
+  }
+</style>
+</head>
+<body>
+
+<div id="top">⛏️ Ilha de Blocos AR — marcador no lugar do ar</div>
+
+<a-scene embedded
+  arjs="sourceType: webcam; debugUIEnabled: false; detectionMode: mono;"
+  vr-mode-ui="enabled: false"
+  renderer="antialias: true; alpha: true">
+
+  <a-assets></a-assets>
+
+  <a-marker preset="hiro" id="marker" smooth="true" smoothCount="6" smoothTolerance="0.01">
+    <a-entity id="world" position="0 0 0" scale="0.25 0.25 0.25"></a-entity>
+  </a-marker>
+
+  <a-entity camera></a-entity>
+</a-scene>
+
+<div id="hud">
+  Em vez do mundo flutuar no <b>ar</b> puro, essa gambiarra usa o <b>marcador Hiro</b> do AR.js como "chão"
+  invisível: a câmera reconhece o papel e gruda a ilha de blocos nele.
+  <br>Pesquise por imagem <b>"AR.js Hiro marker"</b>, imprima (ou mostre em outra tela) e aponte a câmera do
+  celular/notebook para ele, com boa luz.
+  <span class="tag">libere o acesso à câmera quando o navegador pedir</span>
+</div>
+
+<script>
+// Gera a mini ilha voxel em cima do marcador, de forma bem "gambiarra":
+// um loop simples empilhando cubos coloridos ao invés de modelos 3D prontos.
+(function () {
+  var world = document.getElementById('world');
+  var SIZE = 0.6; // tamanho de cada bloco
+  var N = 5;       // ilha N x N
+
+  function block(x, y, z, color, label) {
+    var e = document.createElement('a-box');
+    e.setAttribute('width', SIZE);
+    e.setAttribute('height', SIZE);
+    e.setAttribute('depth', SIZE);
+    e.setAttribute('color', color);
+    e.setAttribute('position', x + ' ' + y + ' ' + z);
+    if (label) e.setAttribute('data-block', label);
+    world.appendChild(e);
+  }
+
+  var half = ((N - 1) * SIZE) / 2;
+  for (var ix = 0; ix < N; ix++) {
+    for (var iz = 0; iz < N; iz++) {
+      var x = ix * SIZE - half;
+      var z = iz * SIZE - half;
+      var isEdge = (ix === 0 || iz === 0 || ix === N - 1 || iz === N - 1);
+      // camada de pedra, terra, grama (de baixo pra cima)
+      block(x, -SIZE * 1.5, z, '#6b6b6b', 'pedra');
+      block(x, -SIZE * 0.5, z, '#7a5230', 'terra');
+      // borda da ilha "desgastada": deixa a terra à mostra em vez de grama
+      block(x, SIZE * 0.5, z, isEdge ? '#7a5230' : '#5a9b3b', 'grama');
+    }
+  }
+
+  // uma lagoa de "água" num canto, substituindo um bloco de grama
+  var wx = -half, wz = -half;
+  var water = document.createElement('a-box');
+  water.setAttribute('width', SIZE); water.setAttribute('height', SIZE * 0.15); water.setAttribute('depth', SIZE);
+  water.setAttribute('color', '#2f7bd1'); water.setAttribute('opacity', '0.85'); water.setAttribute('transparent', 'true');
+  water.setAttribute('position', wx + ' ' + (SIZE * 0.45) + ' ' + wz);
+  world.appendChild(water);
+
+  // uma arvore: tronco + folhas, no centro
+  block(0, SIZE * 1.5, 0, '#6b4a2a', 'tronco');
+  block(0, SIZE * 2.5, 0, '#6b4a2a', 'tronco');
+  block(0, SIZE * 3.6, 0, '#3f8a3f', 'folha');
+
+  // um "minerador" bem simples feito de blocos (sem usar skin de nenhum personagem licenciado)
+  var mx = half - SIZE * 0.4, mz = half - SIZE * 0.4;
+  block(mx, SIZE * 1.5, mz, '#d8a26b', 'cabeca');
+  block(mx, SIZE * 0.9, mz, '#3453a3', 'corpo');
+
+  // nuvens flutuando acima, pra reforçar o clima "mundinho em blocos"
+  [[-1.1, 3.4, 0.6], [0.9, 3.7, -0.8], [0, 4.0, 0.2]].forEach(function (p) {
+    var c = document.createElement('a-box');
+    c.setAttribute('width', SIZE * 1.6); c.setAttribute('height', SIZE * 0.4); c.setAttribute('depth', SIZE * 1.1);
+    c.setAttribute('color', '#f2f2f2'); c.setAttribute('opacity', '0.9'); c.setAttribute('transparent', 'true');
+    c.setAttribute('position', p.join(' '));
+    world.appendChild(c);
+  });
+
+  // gira a ilha bem devagar, tipo mundo flutuando
+  var angle = 0;
+  function spin() {
+    angle = (angle + 0.15) % 360;
+    world.setAttribute('rotation', '0 ' + angle + ' 0');
+    requestAnimationFrame(spin);
+  }
+  requestAnimationFrame(spin);
+})();
+</script>
+</body>
+</html>
